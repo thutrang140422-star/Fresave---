@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FRESAVE - Quản lý thực phẩm & Tủ lạnh thông minh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #E6F4EE;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      background-color: #F2FBF7;
+      position: relative;
+      padding-bottom: 84px;
+      box-shadow: 0 0 30px rgba(0, 168, 107, 0.12);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 999;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 430px;
+      background: #fff;
+      border-radius: 24px 24px 0 0;
+      padding: 20px;
+      max-height: 85vh;
+      overflow-y: auto;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .bar-group { cursor: pointer; transition: transform 0.15s ease, background 0.15s ease; }
+    .bar-group:hover { background: #F0FDF4; }
+    .bar-group.selected { background: #E6F7F0; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== TAB 1: TRANG CHỦ ==================== -->
+    <section id="tab-home" class="tab-content active p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs text-emerald-700 font-semibold">Xin chào, Gia đình Trinity 👋</p>
+          <h1 class="text-xl font-extrabold text-gray-900">FRESAVE</h1>
+        </div>
+        <button onclick="switchTab('family')" class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shadow-sm">
+          <i class="fa-solid fa-users"></i>
+        </button>
+      </div>
+
+      <!-- Search -->
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-gray-400"></i>
+        <input id="home-search" oninput="handleHomeSearch(this.value)" type="text" placeholder="Tìm thực phẩm, cách bảo quản..." class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-emerald-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-sm" />
+      </div>
+      <div id="home-search-results" class="hidden bg-white rounded-2xl p-3 border border-emerald-100 space-y-2 shadow-sm"></div>
+
+      <!-- Overview Card -->
+      <div class="bg-gradient-to-br from-emerald-600 to-emerald-500 rounded-3xl p-4 text-white shadow-md">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs text-emerald-100">Tủ lạnh hiện tại</p>
+            <h2 class="text-2xl font-extrabold mt-0.5"><span id="home-total">5</span> món đồ</h2>
+          </div>
+          <span class="bg-white/20 text-xs font-semibold px-2.5 py-1 rounded-full">Hiệu quả 85%</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+          <div class="bg-white/15 rounded-2xl p-2">
+            <p class="text-lg font-bold" id="home-fresh">2</p>
+            <p class="text-[11px] text-emerald-50">Còn tươi</p>
+          </div>
+          <div class="bg-amber-400/25 rounded-2xl p-2">
+            <p class="text-lg font-bold" id="home-soon">2</p>
+            <p class="text-[11px] text-amber-50">Sắp hết hạn</p>
+          </div>
+          <div class="bg-rose-500/30 rounded-2xl p-2">
+            <p class="text-lg font-bold" id="home-expired">1</p>
+            <p class="text-[11px] text-rose-50">Quá hạn</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Family Sharing -->
+      <div onclick="switchTab('family')" class="bg-white rounded-2xl p-4 border border-emerald-100 shadow-sm flex items-center justify-between cursor-pointer">
+        <div class="flex items-center gap-3">
+          <div class="flex -space-x-2">
+            <span class="w-8 h-8 rounded-full bg-emerald-500 text-white text-xs font-bold flex items-center justify-center ring-2 ring-white">Mẹ</span>
+            <span class="w-8 h-8 rounded-full bg-sky-500 text-white text-xs font-bold flex items-center justify-center ring-2 ring-white">Ba</span>
+            <span class="w-8 h-8 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center ring-2 ring-white">T</span>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-gray-900">Gia đình dùng chung</p>
+            <p class="text-xs text-gray-500" id="home-member-count">3 thành viên đang đồng bộ tủ lạnh</p>
+          </div>
+        </div>
+        <i class="fa-solid fa-chevron-right text-gray-400 text-xs"></i>
+      </div>
+
+      <!-- Premium Banner -->
+      <div onclick="switchTab('family')" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between cursor-pointer">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-400 text-amber-950 px-2 py-0.5 rounded-full">Premium</span>
+          <h3 class="text-sm font-extrabold text-gray-900 mt-1">Gói Gia đình — 39.000VNĐ/tháng</h3>
+          <p class="text-xs text-gray-600 mt-0.5">Không giới hạn thành viên & AI gợi ý món</p>
+        </div>
+        <span class="bg-amber-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl whitespace-nowrap">Nâng cấp</span>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TỦ LẠNH ==================== -->
+    <section id="tab-fridge" class="tab-content p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-extrabold text-gray-900">Tủ lạnh của tôi</h1>
+          <p class="text-xs text-gray-500">Theo dõi ngày mua & nhắc hạn sử dụng</p>
+        </div>
+        <button onclick="openAddModal()" class="bg-emerald-600 text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-sm hover:bg-emerald-700">+ Thêm món</button>
+      </div>
+
+      <!-- KPI Boxes -->
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="bg-white rounded-2xl p-3 border border-gray-100 shadow-sm">
+          <p class="text-xl font-extrabold text-emerald-600" id="fridge-stat-all">5</p>
+          <p class="text-[11px] text-gray-500">Đang có</p>
+        </div>
+        <div class="bg-amber-50 rounded-2xl p-3 border border-amber-100">
+          <p class="text-xl font-extrabold text-amber-600" id="fridge-stat-soon">2</p>
+          <p class="text-[11px] text-amber-700">Sắp hết hạn</p>
+        </div>
+        <div class="bg-rose-50 rounded-2xl p-3 border border-rose-100">
+          <p class="text-xl font-extrabold text-rose-600" id="fridge-stat-expired">1</p>
+          <p class="text-[11px] text-rose-700">Đã quá hạn</p>
+        </div>
+      </div>
+
+      <!-- Filter Chips -->
+      <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar" id="fridge-filters">
+        <button onclick="setFridgeFilter('all')" data-filter="all" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white whitespace-nowrap">Tất cả (5)</button>
+        <button onclick="setFridgeFilter('soon')" data-filter="soon" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-gray-700 border whitespace-nowrap">Sắp hết hạn (2)</button>
+        <button onclick="setFridgeFilter('expired')" data-filter="expired" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-gray-700 border whitespace-nowrap">Quá hạn (1)</button>
+        <button onclick="setFridgeFilter('fresh')" data-filter="fresh" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-gray-700 border whitespace-nowrap">Còn tươi (2)</button>
+      </div>
+
+      <!-- Fridge Search -->
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-gray-400 text-xs"></i>
+        <input id="fridge-search" oninput="renderFridge()" type="text" placeholder="Tìm món trong tủ lạnh..." class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <!-- Fridge Items List -->
+      <div id="fridge-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: GỢI Ý MÓN ==================== -->
+    <section id="tab-recipes" class="tab-content p-4 space-y-4">
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl font-extrabold text-gray-900">Gợi ý món bằng AI</h1>
+        <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">SMART</span>
+      </div>
+      <p class="text-xs text-gray-500 -mt-3">Ưu tiên chế biến nguyên liệu sắp hết hạn</p>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
+        <div class="flex items-center gap-2 text-amber-800 text-xs font-bold mb-2">
+          <i class="fa-solid fa-fire"></i> Ưu tiên nấu ngay để chống lãng phí
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="bg-white border border-amber-200 text-[11px] font-medium px-2.5 py-1 rounded-full">Rau cải thìa (còn 1 ngày)</span>
+          <span class="bg-white border border-amber-200 text-[11px] font-medium px-2.5 py-1 rounded-full">Cơm gà đồ chín (còn 1 ngày)</span>
+          <span class="bg-white border border-amber-200 text-[11px] font-medium px-2.5 py-1 rounded-full">Thịt heo tươi (còn 3 ngày)</span>
+        </div>
+      </div>
+
+      <button onclick="renderRecipes(true)" class="w-full bg-emerald-600 text-white font-bold text-sm py-3 rounded-2xl shadow-sm hover:bg-emerald-700 flex items-center justify-center gap-2">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Tạo gợi ý món ăn phù hợp từ tủ lạnh
+      </button>
+
+      <div id="recipe-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 4: THỐNG KÊ (TƯƠNG TÁC CHI TIẾT) ==================== -->
+    <section id="tab-stats" class="tab-content p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-extrabold text-gray-900">Thống kê & Tiết kiệm</h1>
+          <p class="text-xs text-gray-500">Đánh giá thói quen mua sắm & giảm lãng phí</p>
+        </div>
+        <button onclick="setStatsPeriod(currentPeriod)" class="text-xs font-semibold bg-white border border-gray-200 px-3 py-1.5 rounded-full text-gray-700">
+          <i class="fa-solid fa-rotate-right mr-1"></i>Mẫu
+        </button>
+      </div>
+
+      <!-- Time Filter -->
+      <div class="grid grid-cols-3 bg-white p-1 rounded-2xl border border-gray-100 shadow-sm text-xs font-semibold">
+        <button onclick="setStatsPeriod('week')" id="period-week" class="py-2 rounded-xl text-gray-600">Tuần này</button>
+        <button onclick="setStatsPeriod('month')" id="period-month" class="py-2 rounded-xl bg-emerald-600 text-white">Tháng này</button>
+        <button onclick="setStatsPeriod('quarter')" id="period-quarter" class="py-2 rounded-xl text-gray-600">3 tháng</button>
+      </div>
+
+      <!-- 4 Clickable KPI Cards -->
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="openStatDetail('rate')" class="text-left bg-gradient-to-br from-emerald-600 to-emerald-500 text-white rounded-3xl p-4 shadow-md active:scale-[0.98] transition">
+          <p class="text-xs text-emerald-100 flex items-center justify-between">Tỷ lệ dùng hiệu quả <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></p>
+          <p class="text-3xl font-extrabold mt-1" id="kpi-rate">85%</p>
+          <p class="text-[11px] text-emerald-100 mt-1">↗ Mục tiêu ≥ 85%</p>
+        </button>
+
+        <button onclick="openStatDetail('money')" class="text-left bg-white rounded-3xl p-4 border border-gray-100 shadow-sm active:scale-[0.98] transition">
+          <p class="text-xs text-gray-500 flex items-center justify-between">Ước tính tiết kiệm <i class="fa-solid fa-chevron-right text-[10px]"></i></p>
+          <p class="text-2xl font-extrabold text-gray-900 mt-2" id="kpi-money">580.000đ</p>
+          <p class="text-[11px] text-gray-400 mt-1">Bấm xem bảng kê</p>
+        </button>
+
+        <button onclick="openStatDetail('used')" class="text-left bg-white rounded-2xl p-3.5 border border-gray-100 shadow-sm flex items-center gap-3 active:scale-[0.98] transition">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-check-double"></i></div>
+          <div>
+            <p class="text-xl font-extrabold text-gray-900 leading-none" id="kpi-used">22</p>
+            <p class="text-[11px] text-gray-500 mt-1">Món đã dùng</p>
+          </div>
+        </button>
+
+        <button onclick="openStatDetail('wasted')" class="text-left bg-white rounded-2xl p-3.5 border border-gray-100 shadow-sm flex items-center gap-3 active:scale-[0.98] transition">
+          <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center"><i class="fa-solid fa-trash-can"></i></div>
+          <div>
+            <p class="text-xl font-extrabold text-gray-900 leading-none" id="kpi-wasted">4</p>
+            <p class="text-[11px] text-gray-500 mt-1">Món bỏ phí</p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Interactive Bar Chart -->
+      <div class="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-gray-900">Đã sử dụng vs. Bị bỏ phí</h3>
+          <span class="text-[11px] text-gray-400">Bấm cột để xem</span>
+        </div>
+        <div id="stats-chart" class="grid grid-cols-5 gap-2 items-end h-44 pt-4 border-b border-gray-100"></div>
+        <div class="flex items-center justify-center gap-4 mt-3 text-[11px] text-gray-600">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Đã sử dụng</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span> Bỏ phí</span>
+        </div>
+        <!-- Selected Category Detail Box -->
+        <div id="chart-detail-box" class="mt-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-100 text-xs hidden"></div>
+      </div>
+
+      <!-- Habit & Tip Card -->
+      <button onclick="openStatDetail('tip')" class="w-full text-left bg-emerald-50 border border-emerald-100 rounded-2xl p-4 space-y-2 active:scale-[0.99] transition">
+        <p class="text-sm font-extrabold text-gray-900">💡 Đánh giá thói quen & Gợi ý</p>
+        <p class="text-xs text-gray-700">• Nhóm <b>Rau củ</b> đang bị bỏ phí nhiều nhất. Bấm để xem mẹo bảo quản & chia nhỏ cấp đông.</p>
+        <p class="text-xs text-gray-700" id="habit-rate-text">• Tỷ lệ sử dụng đạt <b>85%</b> — thói quen mua sắm của bạn rất hiệu quả và tiết kiệm!</p>
+      </button>
+
+      <!-- QR Share Card -->
+      <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm flex items-center gap-4">
+        <div class="w-20 h-20 rounded-xl border border-gray-200 flex items-center justify-center bg-gray-50 flex-shrink-0">
+          <i class="fa-solid fa-qrcode text-5xl text-gray-800"></i>
+        </div>
+        <div class="flex-1">
+          <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">QR Gợi ý SP</span>
+          <h4 class="text-sm font-extrabold text-gray-900 mt-1">Chia sẻ FRESAVE</h4>
+          <p class="text-[11px] text-gray-500 mt-0.5">Quét mã để góp ý sản phẩm của Nhóm Trinity.</p>
+          <button onclick="copyLink()" class="mt-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-[11px] font-bold px-3 py-1.5 rounded-lg">
+            <i class="fa-regular fa-copy mr-1"></i>Sao chép liên kết
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: GIA ĐÌNH & GÓI CƯỚC ==================== -->
+    <section id="tab-family" class="tab-content p-4 space-y-4">
+      <h1 class="text-xl font-extrabold text-gray-900">Gia đình & Gói cước</h1>
+
+      <!-- Family Members -->
+      <div class="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-gray-900">Thành viên dùng chung</h3>
+          <span class="text-xs font-semibold text-emerald-600" id="family-badge">3 thành viên</span>
+        </div>
+        <div id="family-list" class="space-y-2.5"></div>
+        <div class="flex gap-2 pt-2">
+          <input id="new-member-name" type="text" placeholder="Tên thành viên mới..." class="flex-1 px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button onclick="addFamilyMember()" class="bg-emerald-600 text-white text-xs font-bold px-4 py-2 rounded-xl">+ Mời</button>
+        </div>
+      </div>
+
+      <!-- Pricing Plans -->
+      <div class="space-y-3">
+        <h3 class="text-sm font-extrabold text-gray-900">Chọn gói sử dụng</h3>
+        <!-- Free Plan -->
+        <div class="bg-white rounded-3xl p-4 border border-gray-200 shadow-sm">
+          <div class="flex justify-between items-center">
+            <h4 class="text-base font-extrabold text-gray-900">Gói Miễn phí</h4>
+            <span class="text-lg font-extrabold text-gray-900">0đ</span>
+          </div>
+          <ul class="text-xs text-gray-600 space-y-1.5 mt-3">
+            <li><i class="fa-solid fa-check text-emerald-500 mr-1.5"></i>Quản lý tối đa 15 thực phẩm</li>
+            <li><i class="fa-solid fa-check text-emerald-500 mr-1.5"></i>Gợi ý món cơ bản hàng ngày</li>
+            <li><i class="fa-solid fa-check text-emerald-500 mr-1.5"></i>Tối đa 2 thành viên gia đình</li>
+          </ul>
+          <button class="mt-3 w-full py-2 rounded-xl bg-gray-100 text-gray-600 text-xs font-bold">Đang sử dụng</button>
+        </div>
+
+        <!-- Premium Plan -->
+        <div class="bg-gradient-to-br from-amber-50 to-white rounded-3xl p-4 border-2 border-amber-400 shadow-md relative overflow-hidden">
+          <span class="absolute top-3 right-3 bg-amber-400 text-amber-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">PHỔ BIẾN</span>
+          <h4 class="text-base font-extrabold text-gray-900">Gói Premium Gia đình</h4>
+          <p class="text-2xl font-extrabold text-amber-600 mt-1">39.000VNĐ <span class="text-xs text-gray-500 font-medium">/ tháng</span></p>
+          <ul class="text-xs text-gray-700 space-y-1.5 mt-3">
+            <li><i class="fa-solid fa-star text-amber-500 mr-1.5"></i>Không giới hạn thực phẩm & tủ lạnh</li>
+            <li><i class="fa-solid fa-star text-amber-500 mr-1.5"></i>Tích hợp không giới hạn thành viên gia đình</li>
+            <li><i class="fa-solid fa-star text-amber-500 mr-1.5"></i>AI gợi ý món & báo cáo thống kê chuyên sâu</li>
+            <li><i class="fa-solid fa-star text-amber-500 mr-1.5"></i>Nhắc hạn sử dụng tự động qua thông báo</li>
+          </ul>
+          <button onclick="openPremiumModal()" class="mt-3 w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-sm">
+            Nâng cấp ngay — 39.000VNĐ/tháng
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== BOTTOM NAVIGATION ==================== -->
+    <nav class="fixed bottom-0 w-full max-w-[430px] bg-white border-t border-gray-100 grid grid-cols-5 py-2.5 px-1 z-50">
+      <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center gap-1 text-emerald-600">
+        <i class="fa-solid fa-house text-lg"></i><span class="text-[10px] font-bold">Trang chủ</span>
+      </button>
+      <button onclick="switchTab('fridge')" data-tab="fridge" class="nav-btn flex flex-col items-center gap-1 text-gray-400 relative">
+        <i class="fa-regular fa-snowflake text-lg"></i>
+        <span class="w-2 h-2 rounded-full bg-rose-500 absolute top-0 right-4"></span>
+        <span class="text-[10px] font-medium">Tủ lạnh</span>
+      </button>
+      <button onclick="switchTab('recipes')" data-tab="recipes" class="nav-btn flex flex-col items-center gap-1 text-gray-400">
+        <i class="fa-solid fa-utensils text-lg"></i><span class="text-[10px] font-medium">Gợi ý món</span>
+      </button>
+      <button onclick="switchTab('stats')" data-tab="stats" class="nav-btn flex flex-col items-center gap-1 text-gray-400">
+        <i class="fa-solid fa-chart-pie text-lg"></i><span class="text-[10px] font-medium">Thống kê</span>
+      </button>
+      <button onclick="switchTab('family')" data-tab="family" class="nav-btn flex flex-col items-center gap-1 text-gray-400">
+        <i class="fa-solid fa-users text-lg"></i><span class="text-[10px] font-medium">Gia đình</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== GLOBAL MODAL ==================== -->
+  <div id="global-modal" class="modal-overlay" onclick="if(event.target===this) closeModal()">
+    <div class="modal-sheet">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="modal-title" class="text-base font-extrabold text-gray-900">Chi tiết</h3>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="modal-body" class="text-sm text-gray-700 space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== DATA ====================
+    let fridgeItems = [
+      { id: 1, name: 'Sữa tươi tiệt trùng', category: 'Đồ uống', qty: '1 hộp 500ml', location: 'Ngăn mát', bought: '11/12/2026', exp: '16/12/2026', daysLeft: -1, icon: '🥛', tip: 'Đậy kín nắp sau khi mở, để ngăn mát trong cùng (2–4°C), không để ở cánh cửa tủ.' },
+      { id: 2, name: 'Rau cải thìa', category: 'Rau củ', qty: '1 bó (300g)', location: 'Ngăn mát', bought: '14/12/2026', exp: '18/12/2026', daysLeft: 1, icon: '🥬', tip: 'Không rửa trước khi cất, bọc giấy thấm ẩm rồi cho vào túi zip có lỗ thoáng khí.' },
+      { id: 3, name: 'Cơm gà đồ chín', category: 'Đồ chín', qty: '1 hộp', location: 'Ngăn mát', bought: '16/12/2026', exp: '18/12/2026', daysLeft: 1, icon: '🍱', tip: 'Để nguội hẳn mới đậy nắp kín, nên dùng hết trong 2 ngày và hâm nóng kỹ trước khi ăn.' },
+      { id: 4, name: 'Thịt heo tươi', category: 'Thịt cá', qty: '400g', location: 'Ngăn mát', bought: '16/12/2026', exp: '20/12/2026', daysLeft: 3, icon: '🥩', tip: 'Thấm khô nước, chia nhỏ từng bữa rồi bọc kín hoặc cấp đông nếu chưa nấu trong 2–3 ngày.' },
+      { id: 5, name: 'Táo Fuji', category: 'Trái cây', qty: '4 quả', location: 'Ngăn mát', bought: '15/12/2026', exp: '25/12/2026', daysLeft: 8, icon: '🍎', tip: 'Để riêng với rau lá xanh để tránh khí ethylene làm rau nhanh úa vàng.' }
+    ];
+
+    const recipes = [
+      { id: 1, name: 'Cải thìa xào tỏi', time: '10 phút', level: 'Rất dễ', match: '100%', icon: '🥬', ingredients: 'Rau cải thìa, Tỏi băm, Dầu hào, Dầu ăn', steps: ['Rửa sạch cải thìa, tách bẹ.', 'Phi thơm tỏi băm với dầu ăn.', 'Cho cải thìa vào xào lửa lớn 2 phút, nêm dầu hào rồi tắt bếp.'] },
+      { id: 2, name: 'Canh cải thịt bằm', time: '15 phút', level: 'Dễ nấu', match: '100%', icon: '🍲', ingredients: 'Rau cải thìa, Thịt heo tươi, Hành tím, Hạt nêm', steps: ['Băm nhỏ thịt heo, ướp chút hạt nêm và tiêu.', 'Phi hành tím, xào sơ thịt rồi thêm nước đun sôi.', 'Cho rau cải thìa vào nấu chín mềm, nêm lại vừa ăn.'] },
+      { id: 3, name: 'Thịt heo rim tiêu', time: '20 phút', level: 'Dễ nấu', match: '100%', icon: '🍖', ingredients: 'Thịt heo tươi, Hành tỏi băm, Nước mắm, Đường, Tiêu', steps: ['Thịt heo thái miếng vừa ăn, ướp nước mắm, đường, tiêu.', 'Phi thơm hành tỏi, cho thịt vào đảo săn.', 'Rim lửa nhỏ đến khi sốt sệt lại, rắc thêm tiêu.'] },
+      { id: 4, name: 'Cơm chiên đồ chín tận dụng', time: '12 phút', level: 'Rất dễ', match: '100%', icon: '🍳', ingredients: 'Cơm gà đồ chín, Trứng gà, Hành lá, Nước tương', steps: ['Làm nóng chảo, cho trứng vào đảo đều.', 'Thêm cơm gà đồ chín vào chiên săn hạt.', 'Nêm nước tương và rắc hành lá trước khi tắt bếp.'] },
+      { id: 5, name: 'Salad táo tươi giòn mát', time: '8 phút', level: 'Rất dễ', match: '67%', icon: '🥗', ingredients: 'Táo Fuji, Rau xà lách, Sữa chua không đường', steps: ['Táo cắt lát mỏng, ngâm nước muối loãng khỏi thâm.', 'Trộn cùng rau xà lách và sốt sữa chua mát lạnh.'] }
+    ];
+
+    let familyMembers = [
+      { name: 'Mẹ (Quản trị)', role: 'Chủ hộ', color: 'bg-emerald-500', short: 'Mẹ' },
+      { name: 'Ba', role: 'Thành viên', color: 'bg-sky-500', short: 'Ba' },
+      { name: 'Thư Trang', role: 'Thành viên', color: 'bg-amber-500', short: 'T' }
+    ];
+
+    const statsData = {
+      week: { rate: 88, money: '165.000đ', used: 7, wasted: 1, cats: [ { name: 'Rau củ', u: 2, w: 1, tip: 'Chia nhỏ rau ăn trong 2 ngày.' }, { name: 'Thịt cá', u: 2, w: 0, tip: 'Rất tốt! Không bỏ phí.' }, { name: 'Đồ chín', u: 1, w: 0, tip: 'Dùng hết đúng hạn.' }, { name: 'Trái cây', u: 1, w: 0, tip: 'Bảo quản rất tốt.' }, { name: 'Đồ uống', u: 1, w: 0, tip: 'Ổn định.' } ] },
+      month: { rate: 85, money: '580.000đ', used: 22, wasted: 4, cats: [ { name: 'Rau củ', u: 6, w: 2, tip: 'Nhóm bỏ phí nhiều nhất (2 lần). Nên mua đủ 2–3 ngày hoặc chia nhỏ cấp đông.' }, { name: 'Thịt cá', u: 4, w: 0, tip: 'Tuyệt vời! Tận dụng 100%.' }, { name: 'Đồ chín', u: 5, w: 1, tip: 'Nên dán nhãn ngày nấu trước khi cất.' }, { name: 'Trái cây', u: 4, w: 0, tip: 'Bảo quản tốt ở ngăn mát.' }, { name: 'Đồ uống', u: 3, w: 1, tip: 'Kiểm tra hạn sữa tươi trước khi mở.' } ] },
+      quarter: { rate: 82, money: '1.640.000đ', used: 68, wasted: 15, cats: [ { name: 'Rau củ', u: 18, w: 6, tip: 'Giảm lượng rau lá mua mỗi tuần.' }, { name: 'Thịt cá', u: 14, w: 2, tip: 'Duy trì thói quen chia hộp cấp đông.' }, { name: 'Đồ chín', u: 15, w: 3, tip: 'Hạn chế nấu quá dư vào cuối tuần.' }, { name: 'Trái cây', u: 12, w: 2, tip: 'Để riêng trái cây chín nhanh.' }, { name: 'Đồ uống', u: 9, w: 2, tip: 'Để chai sắp hết hạn ra phía trước.' } ] }
+    };
+
+    let currentFilter = 'all';
+    let currentPeriod = 'month';
+    let selectedCatIdx = null;
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.classList.toggle('text-emerald-600', active);
+        btn.classList.toggle('text-gray-400', !active);
+        btn.querySelector('span').classList.toggle('font-bold', active);
+      });
+      if (tabId === 'stats') renderStats();
+      if (tabId === 'fridge') renderFridge();
+      if (tabId === 'recipes') renderRecipes();
+      if (tabId === 'family') renderFamily();
+      updateHomeCounts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== MODAL ====================
+    function openModal(title, html) {
+      document.getElementById('modal-title').innerText = title;
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('global-modal').classList.add('show');
+    }
+    function closeModal() {
+      document.getElementById('global-modal').classList.remove('show');
+    }
+
+    // ==================== HOME ====================
+    function updateHomeCounts() {
+      const total = fridgeItems.length;
+      const expired = fridgeItems.filter(i => i.daysLeft < 0).length;
+      const soon = fridgeItems.filter(i => i.daysLeft >= 0 && i.daysLeft <= 2).length;
+      const fresh = fridgeItems.filter(i => i.daysLeft > 2).length;
+      document.getElementById('home-total').innerText = total;
+      document.getElementById('home-fresh').innerText = fresh;
+      document.getElementById('home-soon').innerText = soon;
+      document.getElementById('home-expired').innerText = expired;
+      document.getElementById('home-member-count').innerText = `${familyMembers.length} thành viên đang đồng bộ tủ lạnh`;
+    }
+
+    function handleHomeSearch(val) {
+      const box = document.getElementById('home-search-results');
+      const q = val.trim().toLowerCase();
+      if (!q) { box.classList.add('hidden'); return; }
+      const hits = fridgeItems.filter(i => i.name.toLowerCase().includes(q) || i.tip.toLowerCase().includes(q));
+      box.classList.remove('hidden');
+      box.innerHTML = hits.length
+        ? hits.map(i => `<div onclick="openItemTip(${i.id})" class="p-2 rounded-xl hover:bg-emerald-50 cursor-pointer flex items-center gap-2"><span class="text-xl">${i.icon}</span><div><p class="text-xs font-bold">${i.name}</p><p class="text-[11px] text-gray-500 line-clamp-1">${i.tip}</p></div></div>`).join('')
+        : `<p class="text-xs text-gray-500 p-2">Không tìm thấy thực phẩm phù hợp.</p>`;
+    }
+
+    // ==================== FRIDGE ====================
+    function setFridgeFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        const active = btn.dataset.filter === f;
+        btn.className = active
+          ? 'filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white whitespace-nowrap'
+          : 'filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-gray-700 border whitespace-nowrap';
+      });
+      renderFridge();
+    }
+
+    function renderFridge() {
+      const q = (document.getElementById('fridge-search')?.value || '').toLowerCase();
+      const expired = fridgeItems.filter(i => i.daysLeft < 0).length;
+      const soon = fridgeItems.filter(i => i.daysLeft >= 0 && i.daysLeft <= 2).length;
+      const fresh = fridgeItems.filter(i => i.daysLeft > 2).length;
+      document.getElementById('fridge-stat-all').innerText = fridgeItems.length;
+      document.getElementById('fridge-stat-soon').innerText = soon;
+      document.getElementById('fridge-stat-expired').innerText = expired;
+
+      const chips = document.querySelectorAll('.filter-chip');
+      chips[0].innerText = `Tất cả (${fridgeItems.length})`;
+      chips[1].innerText = `Sắp hết hạn (${soon})`;
+      chips[2].innerText = `Quá hạn (${expired})`;
+      chips[3].innerText = `Còn tươi (${fresh})`;
+
+      const list = fridgeItems.filter(i => {
+        const matchQ = i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q);
+        if (!matchQ) return false;
+        if (currentFilter === 'soon') return i.daysLeft >= 0 && i.daysLeft <= 2;
+        if (currentFilter === 'expired') return i.daysLeft < 0;
+        if (currentFilter === 'fresh') return i.daysLeft > 2;
+        return true;
+      });
+
+      document.getElementById('fridge-list').innerHTML = list.length ? list.map(i => {
+        const isExp = i.daysLeft < 0;
+        const isSoon = i.daysLeft >= 0 && i.daysLeft <= 2;
+        const badge = isExp
+          ? `<span class="bg-rose-100 text-rose-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Quá hạn ${Math.abs(i.daysLeft)} ngày</span>`
+          : isSoon
+          ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Còn ${i.daysLeft} ngày - Cảnh báo</span>`
+          : `<span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Còn ${i.daysLeft} ngày</span>`;
+        const border = isExp ? 'border-rose-200 bg-rose-50/40' : isSoon ? 'border-amber-200 bg-amber-50/40' : 'border-gray-100 bg-white';
+        return `
+          <div class="rounded-2xl p-3.5 border ${border} shadow-sm">
+            <div class="flex items-start gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-white border border-gray-100 flex items-center justify-center text-2xl flex-shrink-0">${i.icon}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <h4 class="text-sm font-extrabold text-gray-900 truncate">${i.name}</h4>
+                  ${badge}
+                </div>
+                <p class="text-[11px] text-gray-500 mt-0.5">${i.category} • ${i.qty} • ${i.location}</p>
+                <p class="text-[11px] text-gray-400">Mua: ${i.bought} • Hạn: <b class="text-gray-700">${i.exp}</b></p>
+              </div>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 mt-3 pt-2.5 border-t border-gray-100/80 text-[11px] font-bold">
+              <button onclick="markItem(${i.id}, 'used')" class="py-1.5 rounded-xl bg-emerald-50 text-emerald-700">✓ Đã dùng</button>
+              <button onclick="markItem(${i.id}, 'wasted')" class="py-1.5 rounded-xl bg-rose-50 text-rose-600">⊘ Bỏ phí</button>
+              <button onclick="openItemTip(${i.id})" class="py-1.5 rounded-xl bg-sky-50 text-sky-700">Bảo quản</button>
+              <button onclick="deleteItem(${i.id})" class="py-1.5 rounded-xl bg-gray-100 text-gray-500"><i class="fa-regular fa-trash-can"></i></button>
+            </div>
+          </div>`;
+      }).join('') : `<p class="text-center text-xs text-gray-500 py-8">Không có thực phẩm nào trong mục này.</p>`;
+    }
+
+    function openItemTip(id) {
+      const i = fridgeItems.find(x => x.id === id);
+      if (!i) return;
+      openModal(`Cách bảo quản: ${i.name}`, `
+        <div class="flex items-center gap-3 p-3 rounded-2xl bg-emerald-50">
+          <span class="text-3xl">${i.icon}</span>
+          <div>
+            <p class="font-bold text-gray-900">${i.category} • ${i.location}</p>
+            <p class="text-xs text-gray-600">Hạn sử dụng: ${i.exp}</p>
+          </div>
+        </div>
+        <p class="text-sm leading-relaxed text-gray-700">${i.tip}</p>
+      `);
+    }
+
+    function markItem(id, status) {
+      fridgeItems = fridgeItems.filter(i => i.id !== id);
+      renderFridge();
+      updateHomeCounts();
+      alert(status === 'used' ? 'Đã đánh dấu Đã sử dụng!' : 'Đã đánh dấu Bỏ phí!');
+    }
+
+    function deleteItem(id) {
+      fridgeItems = fridgeItems.filter(i => i.id !== id);
+      renderFridge();
+      updateHomeCounts();
+    }
+
+    function openAddModal() {
+      openModal('Thêm thực phẩm mới', `
+        <div class="space-y-3">
+          <input id="add-name" placeholder="Tên thực phẩm (VD: Cá hồi)" class="w-full p-2.5 border rounded-xl text-sm" />
+          <select id="add-cat" class="w-full p-2.5 border rounded-xl text-sm">
+            <option>Rau củ</option><option>Thịt cá</option><option>Đồ chín</option><option>Trái cây</option><option>Đồ uống</option>
+          </select>
+          <input id="add-qty" placeholder="Số lượng (VD: 500g)" class="w-full p-2.5 border rounded-xl text-sm" />
+          <input id="add-days" type="number" value="4" placeholder="Số ngày còn hạn" class="w-full p-2.5 border rounded-xl text-sm" />
+          <button onclick="submitAddItem()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-xl">Lưu vào tủ lạnh</button>
+        </div>
+      `);
+    }
+
+    function submitAddItem() {
+      const name = document.getElementById('add-name').value.trim();
+      if (!name) return alert('Vui lòng nhập tên thực phẩm');
+      fridgeItems.unshift({
+        id: Date.now(),
+        name,
+        category: document.getElementById('add-cat').value,
+        qty: document.getElementById('add-qty').value || '1 phần',
+        location: 'Ngăn mát',
+        bought: '24/12/2026',
+        exp: '28/12/2026',
+        daysLeft: parseInt(document.getElementById('add-days').value || '4', 10),
+        icon: '🛒',
+        tip: 'Bảo quản kín trong hộp sạch ở ngăn mát (2–4°C) để giữ độ tươi ngon.'
+      });
+      closeModal();
+      renderFridge();
+      updateHomeCounts();
+    }
+
+    // ==================== RECIPES ====================
+    function renderRecipes(shuffle = false) {
+      const list = shuffle ? [...recipes].sort(() => Math.random() - 0.5) : recipes;
+      document.getElementById('recipe-list').innerHTML = list.map(r => `
+        <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-2.5">
+          <div class="flex items-start gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-2xl flex-shrink-0">${r.icon}</div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-sm font-extrabold text-gray-900">${r.name}</h4>
+                <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">Khớp ${r.match}</span>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-0.5">⏱ ${r.time} • ${r.level}</p>
+              <p class="text-[11px] text-gray-600 mt-1"><b>Nguyên liệu:</b> ${r.ingredients}</p>
+            </div>
+          </div>
+          <button onclick="openRecipeModal(${r.id})" class="w-full py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100">Xem công thức →</button>
+        </div>
+      `).join('');
+    }
+
+    function openRecipeModal(id) {
+      const r = recipes.find(x => x.id === id);
+      if (!r) return;
+      openModal(r.name, `
+        <p class="text-xs text-gray-500">⏱ ${r.time} • ${r.level} • Khớp ${r.match}</p>
+        <div class="p-3 bg-emerald-50 rounded-xl text-xs"><b>Nguyên liệu:</b> ${r.ingredients}</div>
+        <ol class="list-decimal pl-5 space-y-1.5 text-sm">${r.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+      `);
+    }
+
+    // ==================== STATS (INTERACTIVE) ====================
+    function setStatsPeriod(p) {
+      currentPeriod = p;
+      selectedCatIdx = null;
+      ['week', 'month', 'quarter'].forEach(id => {
+        const el = document.getElementById('period-' + id);
+        el.className = id === p ? 'py-2 rounded-xl bg-emerald-600 text-white' : 'py-2 rounded-xl text-gray-600';
+      });
+      renderStats();
+    }
+
+    function renderStats() {
+      const d = statsData[currentPeriod];
+      document.getElementById('kpi-rate').innerText = d.rate + '%';
+      document.getElementById('kpi-money').innerText = d.money;
+      document.getElementById('kpi-used').innerText = d.used;
+      document.getElementById('kpi-wasted').innerText = d.wasted;
+      document.getElementById('habit-rate-text').innerHTML = `• Tỷ lệ sử dụng đạt <b>${d.rate}%</b> — thói quen mua sắm của bạn rất hiệu quả và tiết kiệm!`;
+
+      const maxVal = Math.max(...d.cats.map(c => Math.max(c.u, c.w)), 1);
+      document.getElementById('stats-chart').innerHTML = d.cats.map((c, idx) => `
+        <div onclick="selectChartCat(${idx})" class="bar-group flex flex-col items-center justify-end h-full p-1 ${selectedCatIdx === idx ? 'selected' : ''}">
+          <div class="flex items-end gap-1 h-28 w-full justify-center">
+            <div style="height:${(c.u / maxVal) * 100}%" class="w-3 bg-emerald-500 rounded-t-md" title="Đã dùng: ${c.u}"></div>
+            <div style="height:${Math.max((c.w / maxVal) * 100, c.w > 0 ? 12 : 0)}%" class="w-3 bg-rose-500 rounded-t-md" title="Bỏ phí: ${c.w}"></div>
+          </div>
+          <span class="text-[10px] font-semibold text-gray-600 mt-2 text-center leading-tight">${c.name}</span>
+        </div>
+      `).join('');
+
+      const box = document.getElementById('chart-detail-box');
+      if (selectedCatIdx !== null) {
+        const c = d.cats[selectedCatIdx];
+        box.classList.remove('hidden');
+        box.innerHTML = `
+          <div class="flex justify-between items-center font-bold text-gray-900">
+            <span>Danh mục: ${c.name}</span>
+            <span class="text-emerald-700">${c.u} dùng / ${c.w} bỏ phí</span>
+          </div>
+          <p class="text-gray-600 mt-1">${c.tip}</p>
+        `;
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function selectChartCat(idx) {
+      selectedCatIdx = selectedCatIdx === idx ? null : idx;
+      renderStats();
+    }
+
+    function openStatDetail(type) {
+      const d = statsData[currentPeriod];
+      if (type === 'rate') {
+        openModal('Chi tiết tỷ lệ dùng hiệu quả', `
+          <p class="text-sm">Bạn đang đạt <b>${d.rate}%</b> trong giai đoạn này.</p>
+          <div class="space-y-2.5">${d.cats.map(c => {
+            const pct = Math.round((c.u / Math.max(c.u + c.w, 1)) * 100);
+            return `<div><div class="flex justify-between text-xs font-bold mb-1"><span>${c.name}</span><span>${pct}%</span></div><div class="w-full h-2 bg-gray-100 rounded-full"><div style="width:${pct}%" class="h-2 bg-emerald-500 rounded-full"></div></div></div>`;
+          }).join('')}</div>
+        `);
+      } else if (type === 'money') {
+        openModal('Bảng kê ước tính tiết kiệm', `
+          <p class="text-lg font-extrabold text-emerald-600">${d.money}</p>
+          <p class="text-xs text-gray-600">Tính dựa trên giá trị trung bình của ${d.used} món thực phẩm đã tận dụng kịp thời trước khi hết hạn.</p>
+        `);
+      } else if (type === 'used') {
+        openModal(`Danh sách ${d.used} món đã dùng`, `<p class="text-sm">Tất cả thực phẩm trong danh mục Thịt cá và Trái cây đều được tận dụng rất tốt. Tiếp tục duy trì nhé!</p>`);
+      } else if (type === 'wasted') {
+        openModal(`Danh sách ${d.wasted} món bỏ phí`, `
+          <p class="text-sm text-rose-600 font-semibold">Cần chú ý nhóm Rau củ và Đồ uống dễ quá hạn.</p>
+          <button onclick="closeModal(); switchTab('fridge')" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold mt-2">Mở Tủ lạnh kiểm tra ngay</button>
+        `);
+      } else if (type === 'tip') {
+        openModal('Mẹo bảo quản & Giảm lãng phí', `
+          <ul class="list-disc pl-5 space-y-1.5 text-sm">
+            <li><b>Rau củ:</b> Không rửa trước khi cất, bọc giấy thấm ẩm để tươi lâu gấp đôi.</li>
+            <li><b>Thịt cá:</b> Chia nhỏ từng bữa rồi cấp đông ngay nếu chưa nấu trong 2 ngày.</li>
+            <li><b>Đồ chín:</b> Dán nhãn ngày nấu và ưu tiên dùng trước.</li>
+          </ul>
+        `);
+      }
+    }
+
+    function copyLink() {
+      navigator.clipboard?.writeText('https://fresave-trinity.app');
+      alert('Đã sao chép liên kết chia sẻ FRESAVE!');
+    }
+
+    // ==================== FAMILY & PREMIUM ====================
+    function renderFamily() {
+      document.getElementById('family-badge').innerText = `${familyMembers.length} thành viên`;
+      document.getElementById('family-list').innerHTML = familyMembers.map(m => `
+        <div class="flex items-center justify-between p-2.5 rounded-2xl bg-gray-50">
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-full ${m.color} text-white text-xs font-bold flex items-center justify-center">${m.short}</span>
+            <div>
+              <p class="text-xs font-bold text-gray-900">${m.name}</p>
+              <p class="text-[11px] text-gray-500">${m.role}</p>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Đang đồng bộ</span>
+        </div>
+      `).join('');
+    }
+
+    function addFamilyMember() {
+      const inp = document.getElementById('new-member-name');
+      const name = inp.value.trim();
+      if (!name) return;
+      familyMembers.push({ name, role: 'Thành viên', color: 'bg-purple-500', short: name[0].toUpperCase() });
+      inp.value = '';
+      renderFamily();
+      updateHomeCounts();
+    }
+
+    function openPremiumModal() {
+      openModal('Nâng cấp Gói Premium', `
+        <div class="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-center">
+          <p class="text-xs text-gray-600">Gói Gia đình (Không giới hạn thành viên)</p>
+          <p class="text-2xl font-extrabold text-amber-600 mt-1">39.000VNĐ / tháng</p>
+        </div>
+        <button onclick="closeModal(); alert('Đăng ký Premium thành công (mô phỏng)!')" class="w-full py-2.5 rounded-xl bg-amber-500 text-white font-bold">Xác nhận thanh toán (Mô phỏng)</button>
+      `);
+    }
+
+    // INIT
+    updateHomeCounts();
+    renderFridge();
+    renderRecipes();
+    renderStats();
+    renderFamily();
+  </script>
+</body>
+</html>
